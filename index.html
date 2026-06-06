@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Minecraft Phone 32x32</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background: #1a1a1a;
+      color: white;
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #top-panel {
+      height: 45vh;
+      display: flex;
+      flex-direction: row;
+      padding: 8px;
+      gap: 8px;
+    }
+
+    #controls {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    #buttons-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      background: #444;
+      border: 2px solid #666;
+      color: white;
+      padding: 10px 14px;
+      font-size: 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      min-width: 50px;
+      text-align: center;
+    }
+    .btn:active {
+      background: #666;
+    }
+
+    #colors-wrapper {
+      overflow-x: auto;
+      overflow-y: hidden;
+      margin-top: auto;
+      padding: 4px 0;
+      background: #222;
+      border-radius: 6px;
+    }
+
+    #colors-row {
+      display: flex;
+      gap: 6px;
+      padding: 4px;
+      min-width: 100%;
+    }
+
+    .color-btn {
+      width: 40px;
+      height: 40px;
+      border: 3px solid #333;
+      border-radius: 6px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .color-btn.selected {
+      border: 3px solid white;
+      transform: scale(1.1);
+    }
+
+    #viewport-3d {
+      flex: 1;
+      background: #000;
+      border: 2px solid #666;
+      border-radius: 8px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #bottom-panel {
+      height: 55vh;
+      position: relative;
+      background: #2a2a2a;
+    }
+
+    #grid-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      background: #222;
+    }
+
+    #grid-container {
+      position: relative;
+      min-width: 100%;
+      min-height: 100%;
+    }
+
+    .grid-cell {
+      position: absolute;
+      border: 1px solid #333;
+      box-sizing: border-box;
+    }
+    .grid-cell.has-block {
+      border: 2px solid #000;
+    }
+    .grid-cell.reference-block {
+      opacity: 0.3;
+      border: 2px dashed #888;
+    }
+
+    #fullscreen-btn {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #555;
+      border: 2px solid #777;
+      color: white;
+      padding: 12px 20px;
+      font-size: 22px;
+      border-radius: 10px;
+      cursor: pointer;
+      z-index: 1000;
+    }
+    #fullscreen-btn:active {
+      background: #777;
+    }
+
+    #layer-info {
+      position: fixed;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.7);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 14px;
+      z-index: 999;
+    }
+
+    #current-color-info {
+      position: fixed;
+      top: 32px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.7);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      z-index: 999;
+    }
+    #color-preview {
+      width: 16px;
+      height: 16px;
+      border: 2px solid #fff;
+      border-radius: 3px;
+      display: inline-block;
+      margin-right: 6px;
+    }
+
+    /* Posuvník mřížky - DOPRAVA a NAHORU */
+    #grid-wrapper {
+      scrollbar-width: 16px;
+      scrollbar-color: #666 #333;
+    }
+    #grid-wrapper::-webkit-scrollbar {
+      width: 16px;
+      height: 16px;
+    }
+    #grid-wrapper::-webkit-scrollbar-track {
+      background: #333;
+      border: 2px solid #444;
+    }
+    #grid-wrapper::-webkit-scrollbar-thumb {
+      background: #666;
+      border-radius: 8px;
+      border: 2px solid #444;
+    }
+    #grid-wrapper::-webkit-scrollbar-thumb:hover {
+      background: #888;
+    }
+    #grid-wrapper::-webkit-scrollbar-corner {
+      background: #333;
+    }
+
+    /* Posuvník barev - DOPRAVA */
+    #colors-wrapper {
+      scrollbar-width: 12px;
+    }
+    #colors-wrapper::-webkit-scrollbar {
+      height: 12px;
+    }
+    #colors-wrapper::-webkit-scrollbar-track {
+      background: #333;
+    }
+    #colors-wrapper::-webkit-scrollbar-thumb {
+      background: #666;
+      border-radius: 6px;
+    }
+    #colors-wrapper::-webkit-scrollbar-thumb:hover {
+      background: #888;
+    }
+  </style>
+</head>
+<body>
+  <div id="layer-info">Vrstva: 1 / 1</div>
+  <div id="current-color-info">
+    <span id="color-preview"></span>
+    Barva: <span id="color-name">Červená</span>
+  </div>
+
+  <div id="top-panel">
+    <div id="controls">
+      <div id="buttons-row">
+        <button class="btn" id="prev-layer">⬇</button>
+        <button class="btn" id="next-layer">⬆</button>
+        <button class="btn" id="add-layer">+</button>
+        <button class="btn" id="copy-layer">📋</button>
+        <button class="btn" id="save-project">💾</button>
+        <button class="btn" id="load-project">📂</button>
+      </div>
+      <div id="colors-wrapper">
+        <div id="colors-row"></div>
+      </div>
+    </div>
+    <div id="viewport-3d"></div>
+  </div>
+
+  <div id="bottom-panel">
+    <div id="grid-wrapper">
+      <div id="grid-container"></div>
+    </div>
+  </div>
+
+  <button id="fullscreen-btn">⛶</button>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.124.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.124.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    const GRID_SIZE = 32;
+    const CELL_SIZE = 28;
+    const GRID_PIXEL_SIZE = GRID_SIZE * CELL_SIZE;
+    const COLORS = [
+      '#FF0000', '#FF4444', '#FF8888', '#FFCCCC',
+      '#00FF00', '#44FF44', '#88FF88', '#CCFFCC',
+      '#0000FF', '#4444FF', '#8888FF', '#CCCCFF',
+      '#FFFF00', '#FFFF44', '#FFFF88', '#FFFFCC',
+      '#00FFFF', '#44FFFF', '#88FFFF', '#CCFFFF',
+      '#FF00FF', '#FF44FF', '#FF88FF', '#FFCCFF',
+      '#8B4513', '#A0522D', '#CD853F', '#DEB887',
+      '#808080', '#A9A9A9', '#D3D3D3', '#FFFFFF',
+      '#000000', '#222222', '#444444', '#666666'
+    ];
+
+    const COLOR_NAMES = [
+      'Červená', 'Jemná červ', 'Světlá červ', 'Bledá červ',
+      'Zelená', 'Jemná zelen', 'Světlá zelen', 'Bledá zelen',
+      'Modrá', 'Jemná modr', 'Světlá modr', 'Bledá modr',
+      'Žlutá', 'Jemná žlut', 'Světlá žlut', 'Bledá žlut',
+      'Kyan', 'Jemná kyan', 'Světlá kyan', 'Bledá kyan',
+      'Purpur', 'Jemná purp', 'Světlá purp', 'Bledá purp',
+      'Hnědá', 'Tmavá hněd', 'Světlá hněd', 'Bledá hněd',
+      'Šedá', 'Jemná šed', 'Světlá šed', 'Bílá',
+      'Černá', 'Tmavá čern', 'Šedá', 'Střední šed'
+    ];
+
+    let project = {
+      layers: [createEmptyLayer()]
+    };
+    let currentLayerIndex = 0;
+    let selectedColor = COLORS[0];
+    let gridContainer = document.getElementById('grid-container');
+    let gridWrapper = document.getElementById('grid-wrapper');
+
+    let scene, camera, renderer, controls;
+    let blocksGroup = new THREE.Group();
+
+    function createEmptyLayer() {
+      const layer = [];
+      for (let y = 0; y < GRID_SIZE; y++) {
+        const row = [];
+        for (let x = 0; x < GRID_SIZE; x++) {
+          row.push(null);
+        }
+        layer.push(row);
+      }
+      return layer;
+    }
+
+    function createGrid() {
+      gridContainer.innerHTML = '';
+      gridContainer.style.width = GRID_PIXEL_SIZE + 'px';
+      gridContainer.style.height = GRID_PIXEL_SIZE + 'px';
+
+      for (let y = 0; y < GRID_SIZE; y++) {
+        for (let x = 0; x < GRID_SIZE; x++) {
+          const cell = document.createElement('div');
+          cell.className = 'grid-cell';
+          cell.style.width = CELL_SIZE + 'px';
+          cell.style.height = CELL_SIZE + 'px';
+          cell.style.left = (x * CELL_SIZE) + 'px';
+          cell.style.top = (y * CELL_SIZE) + 'px';
+          cell.dataset.x = x;
+          cell.dataset.y = y;
+          gridContainer.appendChild(cell);
+        }
+      }
+      updateGridColors();
+    }
+
+    function updateGridColors() {
+      const cells = gridContainer.querySelectorAll('.grid-cell');
+      cells.forEach(cell => {
+        const x = parseInt(cell.dataset.x);
+        const y = parseInt(cell.dataset.y);
+        
+        const color = project.layers[currentLayerIndex][y][x];
+        
+        let refColor = null;
+        if (currentLayerIndex > 0) {
+          refColor = project.layers[currentLayerIndex - 1][y][x];
+        }
+        
+        if (color) {
+          cell.style.backgroundColor = color;
+          cell.classList.add('has-block');
+          cell.classList.remove('reference-block');
+        } else if (refColor) {
+          cell.style.backgroundColor = refColor;
+          cell.classList.add('reference-block');
+          cell.classList.remove('has-block');
+        } else {
+          cell.style.backgroundColor = 'transparent';
+          cell.classList.remove('has-block', 'reference-block');
+        }
+      });
+    }
+
+    function toggleBlock(x, y) {
+      const currentColor = project.layers[currentLayerIndex][y][x];
+      if (currentColor === selectedColor) {
+        project.layers[currentLayerIndex][y][x] = null;
+      } else {
+        project.layers[currentLayerIndex][y][x] = selectedColor;
+      }
+      updateGridColors();
+      update3D();
+    }
+
+    gridWrapper.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      const touch = e.touches[0];
+      
+      const element = document.elementFromPoint(touch.clientX, touch.clientY);
+      if (element && element.classList.contains('grid-cell')) {
+        const x = parseInt(element.dataset.x);
+        const y = parseInt(element.dataset.y);
+        toggleBlock(x, y);
+      }
+    });
+
+    function createColorPalette() {
+      const colorsRow = document.getElementById('colors-row');
+      COLORS.forEach((color, index) => {
+        const btn = document.createElement('div');
+        btn.className = 'color-btn' + (index === 0 ? ' selected' : '');
+        btn.style.backgroundColor = color;
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          selectedColor = color;
+          updateColorInfo(color, index);
+        });
+        colorsRow.appendChild(btn);
+      });
+      updateColorInfo(COLORS[0], 0);
+    }
+
+    function updateColorInfo(color, index) {
+      document.getElementById('color-preview').style.backgroundColor = color;
+      document.getElementById('color-name').textContent = COLOR_NAMES[index] || color;
+    }
+
+    function init3D() {
+      const viewport = document.getElementById('viewport-3d');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x222222);
+
+      const width = viewport.clientWidth;
+      const height = viewport.clientHeight;
+      camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
+      camera.position.set(20, 40, 20);
+      camera.lookAt(0, 0, 0);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(width, height);
+      viewport.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+      scene.add(ambientLight);
+      const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+      directionalLight.position.set(10, 30, 10);
+      scene.add(directionalLight);
+
+      scene.add(blocksGroup);
+
+      update3D();
+      animate();
+    }
+
+    function update3D() {
+      while (blocksGroup.children.length > 0) {
+        const child = blocksGroup.children[0];
+        blocksGroup.remove(child);
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) child.material.dispose();
+      }
+
+      const offset = (GRID_SIZE - 1) / 2;
+
+      for (let layerIdx = 0; layerIdx < project.layers.length; layerIdx++) {
+        const layer = project.layers[layerIdx];
+        
+        for (let y = 0; y < GRID_SIZE; y++) {
+          for (let x = 0; x < GRID_SIZE; x++) {
+            const color = layer[y][x];
+            if (color) {
+              const geometry = new THREE.BoxGeometry(0.9, 0.9, 0.9);
+              const material = new THREE.MeshLambertMaterial({ 
+                color: new THREE.Color(color) 
+              });
+              const cube = new THREE.Mesh(geometry, material);
+              
+              cube.position.set(
+                x - offset,
+                layerIdx,
+                -(y - offset)
+              );
+              
+              const edges = new THREE.EdgesGeometry(geometry);
+              const line = new THREE.LineSegments(
+                edges,
+                new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 2 })
+              );
+              cube.add(line);
+              
+              blocksGroup.add(cube);
+            }
+          }
+        }
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    function updateLayerInfo() {
+      const info = document.getElementById('layer-info');
+      info.textContent = `Vrstva: ${currentLayerIndex + 1} / ${project.layers.length}`;
+    }
+
+    document.getElementById('prev-layer').addEventListener('click', () => {
+      if (currentLayerIndex > 0) {
+        currentLayerIndex--;
+        updateGridColors();
+        updateLayerInfo();
+      }
+    });
+
+    document.getElementById('next-layer').addEventListener('click', () => {
+      if (currentLayerIndex < project.layers.length - 1) {
+        currentLayerIndex++;
+        updateGridColors();
+        updateLayerInfo();
+      }
+    });
+
+    document.getElementById('add-layer').addEventListener('click', () => {
+      const newLayer = createEmptyLayer();
+      project.layers.push(newLayer);
+      currentLayerIndex = project.layers.length - 1;
+      updateGridColors();
+      update3D();
+      updateLayerInfo();
+    });
+
+    document.getElementById('copy-layer').addEventListener('click', () => {
+      const prevLayer = project.layers[currentLayerIndex];
+      const newLayer = prevLayer.map(row => [...row]);
+      project.layers.push(newLayer);
+      currentLayerIndex = project.layers.length - 1;
+      updateGridColors();
+      update3D();
+      updateLayerInfo();
+    });
+
+    document.getElementById('save-project').addEventListener('click', () => {
+      localStorage.setItem('minecraft-project', JSON.stringify(project));
+      alert('Projekt uložen!');
+    });
+
+    document.getElementById('load-project').addEventListener('click', () => {
+      const saved = localStorage.getItem('minecraft-project');
+      if (saved) {
+        project = JSON.parse(saved);
+        currentLayerIndex = 0;
+        updateGridColors();
+        update3D();
+        updateLayerInfo();
+        alert('Projekt načten!');
+      } else {
+        alert('Nic není uloženo!');
+      }
+    });
+
+    document.getElementById('fullscreen-btn').addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(err => {
+          console.log('Fullscreen error:', err);
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    });
+
+    createGrid();
+    createColorPalette();
+    init3D();
+    updateLayerInfo();
+
+    window.addEventListener('resize', () => {
+      const viewport = document.getElementById('viewport-3d');
+      const width = viewport.clientWidth;
+      const height = viewport.clientHeight;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+    });
+  </script>
+</body>
+</html>
